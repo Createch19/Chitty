@@ -51,7 +51,15 @@ export function AuditView({ group, before, data }: { group: AuditGroup; before?:
       case "pin.wrong":
         return { icon: <XCircle size={16} />, tone: "warn", text: L(`Wrong PIN for ${seat(d.seatId)}`, `${seat(d.seatId)}-க்கு தவறான PIN`) };
       case "link.device":
-        return { icon: <KeyRound size={16} />, text: L(`${seat(d.seatId)} joined with the PIN`, `${seat(d.seatId)} PIN போட்டு சேர்ந்தார்`) };
+        return {
+          icon: <KeyRound size={16} />,
+          tone: d.replaced ? "warn" : undefined,
+          text: d.replaced
+            ? L(`${seat(d.seatId)} signed in on a new phone; the old phone was logged out`, `${seat(d.seatId)} புதிய phone-ல் உள்நுழைந்தார்; பழைய phone வெளியேற்றப்பட்டது`)
+            : L(`${seat(d.seatId)} signed in`, `${seat(d.seatId)} உள்நுழைந்தார்`),
+        };
+      case "invite.create":
+        return { icon: <Link2 size={16} />, text: L(`One-time link made for ${seat(d.seatId)}`, `${seat(d.seatId)}-க்கு ஒரு முறை link`) };
       case "group.create":
       case "group.renew":
         return { icon: <Link2 size={16} />, text: L(`New group link · ${data.names.chits[String(d.chitId)] ?? ""}`, `புதிய group link · ${data.names.chits[String(d.chitId)] ?? ""}`) };

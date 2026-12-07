@@ -5,8 +5,8 @@
  */
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { and, asc, count, eq, gte, inArray, isNull } from "drizzle-orm";
-import type { DB } from "@/db/client";
-import { auditLog, chit, loginAttempt, memberLink, organiser, seat } from "@/db/schema";
+import type { DB, Tx } from "@/db/client";
+import { auditLog, chit, loginAttempt, memberLink, organiser, pushSubscription, seat } from "@/db/schema";
 import { withOrganiser } from "@/db/tenant";
 import { newToken, sha256 } from "./accounts";
 import { ChitError, seatCode } from "./chits";
@@ -54,7 +54,7 @@ export async function resetPin(db: DB, orgId: string, seatId: string, now = new 
     const mine = await tx.select({ id: seat.id }).from(seat).where(and(eq(seat.chitId, s.chitId), eq(seat.phone, s.phone)));
     const pin = newPin();
     for (const m of mine) await tx.update(seat).set({ pinEnc: seal(m.id, pin) }).where(eq(seat.id, m.id));
-    await tx.update(memberLink).set({ revokedAt: now }).where(and(inArray(memberLink.seatId, mine.map((m) => m.id)), eq(memberLink.kind, "device"), isNull(memberLink.revokedAt)));
+    await tx.update(memberLink).set({ revokedAt: now }).where(and(inArray(memberLink.seatId, mine.map((m) => m.id)), inArray(memberLink.kind, ["device", "invite"]), isNull(memberLink.revokedAt)));
     await tx.insert(auditLog).values(log(orgId, "pin.reset", { seatId, chitId: s.chitId, ids: mine.length }));
     return { pin, live: await openRoomsAfter(tx, s.chitId) };
   });
@@ -135,31 +135,83 @@ export async function checkPin(db: DB, who: { organiserId: string; seatId: strin
   if (result !== "ok") throw new ChitError(result);
 }
 
-const DEVICES_PER_SEAT = 5;
+/**
+ * Sign this phone in to the person's IDs. One phone per person: every earlier phone (PIN sign-in or invite) is signed
+ * out and its notification subscriptions are dropped, so a forwarded link or PIN shows up at once as "logged out".
+ */
+async function signIn(tx: Tx, organiserId: string, chitId: string, seatIds: string[], chosen: string, now: Date) {
+  const [c] = await tx.select().from(chit).where(eq(chit.id, chitId)).for("update");
+  const [org] = await tx.select({ business: organiser.businessName }).from(organiser);
+  const seats = await tx.select().from(seat).where(inArray(seat.id, seatIds)).orderBy(asc(seat.number));
+  const dropped = await tx
+    .update(memberLink)
+    .set({ revokedAt: now })
+    .where(and(inArray(memberLink.seatId, seatIds), eq(memberLink.kind, "device"), isNull(memberLink.revokedAt)))
+    .returning({ id: memberLink.id });
+  await tx.delete(pushSubscription).where(inArray(pushSubscription.seatId, seatIds));
+  const out = [];
+  for (const s of seats) {
+    const token = newToken();
+    await tx.insert(memberLink).values({ organiserId, seatId: s.id, tokenHash: sha256(token), kind: "device", createdAt: now });
+    out.push({ token, code: seatCode(c.code, s.number), seat: s.id, business: org.business, chosen: s.id === chosen });
+  }
+  return { out, replaced: dropped.length > 0 };
+}
 
-/** PIN accepted: this phone gets its own link for each of the person's IDs in the chit. */
+/** The other IDs of the same person (same mobile) in the chit that share this seat's PIN. */
+async function personSeats(tx: Tx, me: typeof seat.$inferSelect) {
+  const all = await tx.select().from(seat).where(and(eq(seat.chitId, me.chitId), eq(seat.phone, me.phone)));
+  const pin = me.pinEnc ? open(me.id, me.pinEnc) : null;
+  return all.filter((s) => s.id === me.id || (pin && s.pinEnc && open(s.id, s.pinEnc) === pin)).map((s) => s.id);
+}
+
+/** PIN accepted on the group link: this phone signs in to the person's IDs (and any earlier phone is signed out). */
 export async function joinWithPin(db: DB, g: Group, seatId: string, pin: unknown, ip: string, now = new Date()) {
   if (typeof seatId !== "string" || !/^[0-9a-f-]{36}$/i.test(seatId)) throw new ChitError("SEAT_NOT_FOUND");
   const inChit = await withOrganiser(db, g.organiserId, (tx) => tx.select({ id: seat.id }).from(seat).where(and(eq(seat.id, seatId), eq(seat.chitId, g.chitId))));
   if (!inChit.length) throw new ChitError("SEAT_NOT_FOUND");
   await checkPin(db, { organiserId: g.organiserId, seatId }, pin, ip, { at: "group" });
   return withOrganiser(db, g.organiserId, async (tx) => {
-    const [c] = await tx.select().from(chit).where(eq(chit.id, g.chitId)).for("update");
-    const [org] = await tx.select({ business: organiser.businessName }).from(organiser);
     const [me] = await tx.select().from(seat).where(eq(seat.id, seatId));
     // the PIN could have been reset between the check and this lock
     if (!me.pinEnc || open(me.id, me.pinEnc) !== pin) throw new ChitError("PIN_WRONG");
-    const mine = (await tx.select().from(seat).where(and(eq(seat.chitId, g.chitId), eq(seat.phone, me.phone))).orderBy(asc(seat.number))).filter((s) => s.pinEnc && open(s.id, s.pinEnc) === pin);
-    const out = [];
-    for (const s of mine) {
-      const old = await tx.select({ id: memberLink.id }).from(memberLink).where(and(eq(memberLink.seatId, s.id), eq(memberLink.kind, "device"), isNull(memberLink.revokedAt))).orderBy(asc(memberLink.createdAt));
-      const drop = old.slice(0, Math.max(0, old.length - (DEVICES_PER_SEAT - 1))).map((x) => x.id);
-      if (drop.length) await tx.update(memberLink).set({ revokedAt: now }).where(inArray(memberLink.id, drop));
-      const token = newToken();
-      await tx.insert(memberLink).values({ organiserId: g.organiserId, seatId: s.id, tokenHash: sha256(token), kind: "device", createdAt: now });
-      out.push({ token, code: seatCode(c.code, s.number), seat: s.id, business: org.business, chosen: s.id === seatId });
-    }
-    await tx.insert(auditLog).values(log(g.organiserId, "link.device", { seatId, chitId: g.chitId, ids: out.length }, seatId));
+    const { out, replaced } = await signIn(tx, g.organiserId, g.chitId, await personSeats(tx, me), seatId, now);
+    await tx.insert(auditLog).values(log(g.organiserId, "link.device", { seatId, chitId: g.chitId, ids: out.length, by: "pin", replaced }, seatId));
     return out;
+  });
+}
+
+/* ------------------------------ one-time invite links ------------------------------ */
+
+/** A link that signs the person in once, then stops. A newer invite (or a new PIN) cancels an unused older one. */
+export async function createInvite(db: DB, orgId: string, seatId: string, now = new Date()) {
+  const token = newToken();
+  await withOrganiser(db, orgId, async (tx) => {
+    const [me] = await tx.select().from(seat).where(eq(seat.id, seatId));
+    if (!me) throw new ChitError("SEAT_NOT_FOUND");
+    const mine = await personSeats(tx, me);
+    await tx.update(memberLink).set({ revokedAt: now }).where(and(inArray(memberLink.seatId, mine), eq(memberLink.kind, "invite"), isNull(memberLink.revokedAt)));
+    await tx.insert(memberLink).values({ organiserId: orgId, seatId, tokenHash: sha256(token), kind: "invite", createdAt: now });
+    await tx.insert(auditLog).values(log(orgId, "invite.create", { seatId, chitId: me.chitId }));
+  });
+  return token;
+}
+
+/** Open an invite: used up at once (even if two phones tap at the same moment, only one gets in). */
+export async function redeemInvite(db: DB, token: string, now = new Date()) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new ChitError("INVITE_USED");
+  const [hit] = await db
+    .update(memberLink)
+    .set({ revokedAt: now })
+    .where(and(eq(memberLink.tokenHash, sha256(token)), eq(memberLink.kind, "invite"), isNull(memberLink.revokedAt)))
+    .returning({ seatId: memberLink.seatId, organiserId: memberLink.organiserId });
+  if (!hit) throw new ChitError("INVITE_USED");
+  const [o] = await db.select({ active: organiser.active }).from(organiser).where(eq(organiser.id, hit.organiserId));
+  if (!o?.active) throw new ChitError("PAUSED");
+  return withOrganiser(db, hit.organiserId, async (tx) => {
+    const [me] = await tx.select().from(seat).where(eq(seat.id, hit.seatId));
+    const { out, replaced } = await signIn(tx, hit.organiserId, me.chitId, await personSeats(tx, me), me.id, now);
+    await tx.insert(auditLog).values(log(hit.organiserId, "link.device", { seatId: me.id, chitId: me.chitId, ids: out.length, by: "invite", replaced }, me.id));
+    return { chitId: me.chitId, ids: out };
   });
 }

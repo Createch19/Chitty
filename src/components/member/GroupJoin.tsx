@@ -2,8 +2,9 @@
 
 import { motion } from "motion/react";
 import { ArrowRight, KeyRound } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { groupJoinAction } from "@/app/actions/member";
+import { openSignedIn } from "./signed-in";
 import { LangToggle, Logo } from "@/components/brand";
 import { Button, cx } from "@/components/ui/kit";
 import { formatINR } from "@/domain/money";
@@ -38,28 +39,8 @@ export function GroupJoin({ token, view, known }: { token: string; view: View; k
         setPin("");
         return setError(text(r.error));
       }
-      try {
-        const old = JSON.parse(localStorage.getItem("chitty.ids") || "[]") as { seat?: string }[];
-        const fresh = [...r.ids].sort((a, b) => Number(b.chosen) - Number(a.chosen)).map(({ token, code, business, seat }) => ({ token, code, business, seat }));
-        localStorage.setItem("chitty.ids", JSON.stringify([...fresh, ...old.filter((o) => !fresh.some((f) => f.seat === o.seat))].slice(0, 12)));
-      } catch {}
-      window.location.replace(`/m/${r.ids.find((x) => x.chosen)!.token}`);
+      openSignedIn(r.ids);
     });
-
-  // personal link: /c/<group>?id=<seat>#<pin> signs in at once; the PIN is wiped from the address bar first
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("id");
-    const p = window.location.hash.slice(1);
-    if (!id || !view.seats.some((s) => s.id === id)) return;
-    // after this render (and only once: the address is cleaned): show the form with the ID chosen, then sign in
-    const t = setTimeout(() => {
-      window.history.replaceState(null, "", window.location.pathname);
-      setOther(true);
-      setSeat(id);
-      if (/^\d{6}$/.test(p)) submit(id, p);
-    }, 0);
-    return () => clearTimeout(t);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col px-4 pb-10 pt-5">

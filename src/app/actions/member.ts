@@ -4,7 +4,7 @@
 import { cookies } from "next/headers";
 import { getDb } from "@/db/client";
 import { groupCookie } from "@/lib/group";
-import { joinWithPin, resolveGroup } from "@/server/pins";
+import { joinWithPin, redeemInvite, resolveGroup } from "@/server/pins";
 import { ChitError } from "@/server/chits";
 import { memberBid, memberJoin, resolveLink } from "@/server/members";
 import { clientIp } from "@/server/session";
@@ -79,6 +79,18 @@ export async function groupJoinAction(token: string, seatId: string, pin: string
     const ids = await joinWithPin(db, g, seatId, pin, await clientIp());
     (await cookies()).set(groupCookie(g.chitId), ids.find((x) => x.chosen)!.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/c", maxAge: 400 * 86_400 });
     return { ok: true, ids };
+  } catch (e) {
+    if (e instanceof ChitError) return { ok: false, error: e.code };
+    throw e;
+  }
+}
+
+/** One-time invite link: signs this phone in, then the link stops working. */
+export async function inviteAction(token: string): Promise<{ ok: true; ids: Joined[] } | { ok: false; error: string }> {
+  try {
+    const r = await redeemInvite(await getDb(), token);
+    (await cookies()).set(groupCookie(r.chitId), r.ids.find((x) => x.chosen)!.token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/c", maxAge: 400 * 86_400 });
+    return { ok: true, ids: r.ids };
   } catch (e) {
     if (e instanceof ChitError) return { ok: false, error: e.code };
     throw e;

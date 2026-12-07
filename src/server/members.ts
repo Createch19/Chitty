@@ -79,7 +79,7 @@ export async function resolveLink(db: DB, token: string): Promise<Link | "paused
   const rows = (await db.execute(sql`
     select l.id as "linkId", l.organiser_id as "organiserId", l.seat_id as "seatId", s.chit_id as "chitId", o.active
     from member_link l join seat s on s.id = l.seat_id join organiser o on o.id = l.organiser_id
-    where l.token_hash = ${sha256(token)} and l.revoked_at is null
+    where l.token_hash = ${sha256(token)} and l.revoked_at is null and l.kind <> 'invite'
   `)) as unknown as { rows?: (Link & { active: boolean })[] } | (Link & { active: boolean })[];
   const r = (Array.isArray(rows) ? rows : (rows.rows ?? []))[0];
   if (!r) return null;

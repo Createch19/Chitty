@@ -24,7 +24,7 @@ import {
   type NewChit,
 } from "@/server/chits";
 import { issueLink, revokeLink } from "@/server/members";
-import { chitPins, groupToken, resetPin } from "@/server/pins";
+import { chitPins, createInvite, groupToken, resetPin } from "@/server/pins";
 import { setAadhaar, showAadhaar, transferSeat } from "@/server/people";
 import { requireOrganiser } from "@/server/session";
 
@@ -87,3 +87,4 @@ export const transferSeatAction = async (seatId: string, input: { name: string; 
 export const groupTokenAction = async (chitId: string, renew = false) => run(async (org) => groupToken(await getDb(), org, chitId, renew === true));
 export const chitPinsAction = async (chitId: string) => run(async (org) => chitPins(await getDb(), org, chitId));
 export const resetPinAction = async (seatId: string) => run(async (org) => resetPin(await getDb(), org, seatId));
+export const createInviteAction = async (seatId: string) => run(async (org) => createInvite(await getDb(), org, seatId));

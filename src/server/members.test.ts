@@ -11,7 +11,9 @@ import { createOrganiser, setOrganiserActive } from "./accounts";
 import { addSeat, createChit, getChitDetail, openMonth, removeSeat, setPaid, startChit, updateSeat } from "./chits";
 import { listeners, publish } from "./events";
 import { bidRateOk, connectedSeats, issueLink, linkStatus, memberBid, memberHome, memberJoin, memberRoom, resolveLink, revokeLink, type Link } from "./members";
-import { chitPins, groupToken, groupView, joinWithPin, resetPin, resolveGroup, type Group } from "./pins";
+import { chitPins, createInvite, groupToken, groupView, joinWithPin, redeemInvite, resetPin, resolveGroup, type Group } from "./pins";
+import { saveSubscription } from "./notify";
+import { pushSubscription } from "@/db/schema";
 import { transferSeat } from "./people";
 import { GET as memberEvents } from "@/app/api/m/[token]/rooms/[monthId]/events/route";
 
@@ -390,6 +392,73 @@ describe("group link and PIN", () => {
     const t = await groupToken(h.db, org, chitId);
     await setOrganiserActive(h.db, ADMIN, org, false);
     expect(await resolveGroup(h.db, t)).toBe("paused");
+    await setOrganiserActive(h.db, ADMIN, org, true);
+  });
+});
+
+describe("one-time links and one phone per person", () => {
+  let chitId: string;
+  const ids = async () => Object.fromEntries((await getChitDetail(h.db, org, chitId)).seats.map((s) => [s.code, s.id]));
+  const pinOf = async (code: string) => (await chitPins(h.db, org, chitId)).find((p) => p.codes.includes(code))!.pin;
+  const sub = (n: number) => ({ endpoint: `https://push.example/${n}`, keys: { p256dh: "BAAA", auth: "AAAA" } });
+
+  beforeAll(async () => {
+    chitId = await createChit(h.db, org, { totalRupees: 100000, months: 5, code: "INV" });
+    await addSeat(h.db, org, chitId, { name: "Ravi", phone: "9700000011" });
+    await addSeat(h.db, org, chitId, { name: "Ravi", phone: "9700000011" });
+    await addSeat(h.db, org, chitId, { name: "Selvi", phone: "9700000012" });
+    await chitPins(h.db, org, chitId);
+  });
+
+  it("an invite signs in once, for all the person's IDs; a second tap or a forward gets nothing", async () => {
+    const s = await ids();
+    const t = await createInvite(h.db, org, s.INV02);
+    expect(await resolveLink(h.db, t)).toBeNull(); // an invite is not itself a member link
+    const r = await redeemInvite(h.db, t);
+    expect(r.ids.map((x) => x.code)).toEqual(["INV02", "INV03"]);
+    expect(await resolveLink(h.db, r.ids[0].token)).toMatchObject({ seatId: s.INV02 });
+    await expect(redeemInvite(h.db, t)).rejects.toThrow("INVITE_USED");
+    await expect(redeemInvite(h.db, "not-a-real-invite-token-000000")).rejects.toThrow("INVITE_USED");
+  });
+
+  it("two phones tapping the same invite at once: exactly one gets in", async () => {
+    const t = await createInvite(h.db, org, (await ids()).INV04);
+    const res = await Promise.allSettled([redeemInvite(h.db, t), redeemInvite(h.db, t), redeemInvite(h.db, t)]);
+    expect(res.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("a newer invite or a new PIN cancels an unused one; another organiser can't make one", async () => {
+    const s = await ids();
+    const a = await createInvite(h.db, org, s.INV02);
+    const b = await createInvite(h.db, org, s.INV03); // same person
+    await expect(redeemInvite(h.db, a)).rejects.toThrow("INVITE_USED");
+    await resetPin(h.db, org, s.INV02);
+    await expect(redeemInvite(h.db, b)).rejects.toThrow("INVITE_USED");
+    await expect(createInvite(h.db, otherOrg, s.INV02)).rejects.toThrow("SEAT_NOT_FOUND");
+  });
+
+  it("one phone per person: a new sign-in logs the old phone out and drops its alerts", async () => {
+    const s = await ids();
+    const g = (await resolveGroup(h.db, await groupToken(h.db, org, chitId))) as Group;
+    const first = await redeemInvite(h.db, await createInvite(h.db, org, s.INV02));
+    await saveSubscription(h.db, org, s.INV02, sub(1), "en");
+    const second = await joinWithPin(h.db, g, s.INV03, await pinOf("INV03"), "10.0.0.1");
+    for (const x of first.ids) expect(await resolveLink(h.db, x.token)).toBeNull();
+    for (const x of second) expect(await resolveLink(h.db, x.token)).not.toBeNull();
+    expect(await h.db.select().from(pushSubscription).where(eq(pushSubscription.seatId, s.INV02))).toEqual([]);
+    expect((await connectedSeats(h.db, org, chitId)).map((c) => c.seatId)).toEqual(expect.arrayContaining([s.INV02, s.INV03]));
+    const rows = await h.db.select().from(auditLog).where(eq(auditLog.action, "link.device"));
+    expect(rows.at(-1)?.details).toMatchObject({ seatId: s.INV03, by: "pin", replaced: true });
+    // someone else's sign-in never touches this person
+    const selvi = await redeemInvite(h.db, await createInvite(h.db, org, s.INV04));
+    expect(await resolveLink(h.db, second[0].token)).not.toBeNull();
+    expect(await resolveLink(h.db, selvi.ids[0].token)).not.toBeNull();
+  });
+
+  it("a paused organiser's invite does nothing", async () => {
+    const t = await createInvite(h.db, org, (await ids()).INV04);
+    await setOrganiserActive(h.db, ADMIN, org, false);
+    await expect(redeemInvite(h.db, t)).rejects.toThrow("PAUSED");
     await setOrganiserActive(h.db, ADMIN, org, true);
   });
 });
