@@ -158,7 +158,7 @@ The business rules are in [BUSINESS-CONCEPT.md](BUSINESS-CONCEPT.md); where the 
   - Domain https://chitty.creaitechnology.com.
 - **PostgreSQL 16:** the owner's existing Coolify resource, database `chitty` (the app creates it on first start).
   Backup of `chitty` set up in Coolify on 2026-11-25 (14-day retention intended, local only). One manual run restored cleanly into a scratch
-  PostgreSQL 16.16 that day. The nightly run itself is not confirmed yet. Off-server copies to Cloudflare R2 can be added later.
+  PostgreSQL 16.16 that day. The first nightly run succeeded on 2026-11-26. Off-server daily copies (S3/R2) are not set up yet. Off-server copies to Cloudflare R2 can be added later.
 - **Environment (Coolify secrets, never in git):**
   - `DATABASE_URL`, `CHITTY_AADHAAR_KEY`
   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
@@ -184,7 +184,7 @@ Each phase ends with its tests passing and a check-in with the owner.
 | **3. Members and live room** ✅ | Member links and WhatsApp share, PWA install guide, member app (account and schedule), live room over SSE with the bid box and every rule, auction-room animations. | Playwright: 20 parallel members, same-moment bids, reconnect, link revoke, arrears and leader blocks. |
 | **4. Notifications** ✅ | Web Push: open, date change, closed summary, 2-day reminder, receipt and correction. WhatsApp backup buttons, per-user language. | Push verified on a real Android phone. |
 | **5. Reports, import, transfer, Aadhaar** ✅ | 5 reports with CSV and print, Excel import with template, preview and errors, seat transfer, encrypted Aadhaar with audited Show, audit log viewer. | A real paper chit imports cleanly. |
-| **6. Deploy** (live since 2026-11-21; restore tested, key backed up, Demo organiser made, home-screen app, Edit, PIN sign-in and push checked on phones by the owner, 2026-11-25; only the first nightly backup run is not confirmed) | Dockerfile, private GitHub repo, Coolify app, PostgreSQL, secrets, limits, health check, nightly backup, domain and HTTPS, Super Admin seed, Demo organiser. | The live site works on the phone. |
+| **6. Deploy** ✅ (live since 2026-11-21; restore tested, key backed up, Demo organiser made, phone checks and push on iPhone + Android by the owner on 2026-11-25, first nightly backup Success on 2026-11-26) | Dockerfile, private GitHub repo, Coolify app, PostgreSQL, secrets, limits, health check, nightly backup, domain and HTTPS, Super Admin seed, Demo organiser. | The live site works on the phone. |
 | **7. Dry run and hardening** | A full simulated chit with the Demo organiser, a security review, fixes. | The owner signs off on using it for real chits. |
 
 ## 6. The phase-1 SQLite prototype
