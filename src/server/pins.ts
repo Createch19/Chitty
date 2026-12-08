@@ -1,7 +1,7 @@
 /**
  * Group link + PIN (BUSINESS-CONCEPT §10). A chit has one link for its WhatsApp group; each person has one fixed
  * 6-digit PIN per chit, shared by all the IDs under the same mobile. The PIN opens the member's page on a phone
- * and confirms every bid. PINs are random, sealed with the Aadhaar key (CHITTY_AADHAAR_KEY), and only the organiser can show them.
+ * (bids then need no PIN on that phone). PINs are random, sealed with the Aadhaar key (CHITTY_AADHAAR_KEY), and only the organiser can show them.
  */
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { and, asc, count, eq, gte, inArray, isNull } from "drizzle-orm";

@@ -43,8 +43,8 @@ export function GroupLinkCard({ chitId, chitCode }: { chitId: string; chitCode: 
   const groupText = L(`Chit ${chitCode}: open this link, choose your ID and enter your PIN.\n${url}`, `சீட்டு ${chitCode}: இந்த link-ஐ திறந்து உங்கள் ID தேர்ந்தெடுத்து PIN போடுங்கள்.\n${url}`);
   const pinText = (p: Person) =>
     L(
-      `Vanakkam ${p.name}! Chit ${chitCode}, ID ${p.codes.join(", ")}. Tap this link to open your chit (it works only once):\n${invites[p.seatId] ?? ""}\nYour PIN, needed to bid: ${p.pin}. Keep both private. If someone else signs in, you are logged out.`,
-      `வணக்கம் ${p.name}! சீட்டு ${chitCode}, ID ${p.codes.join(", ")}. உங்கள் சீட்டைத் திறக்க இந்த link-ஐ அழுத்தவும் (ஒரு முறை மட்டும் வேலை செய்யும்):\n${invites[p.seatId] ?? ""}\nஏலம் கேட்க உங்கள் PIN: ${p.pin}. இரண்டையும் யாருக்கும் சொல்ல வேண்டாம். வேறு யாராவது உள்நுழைந்தால் நீங்கள் வெளியேற்றப்படுவீர்கள்.`,
+      `Vanakkam ${p.name}! Chit ${chitCode}, ID ${p.codes.join(", ")}. Tap this link to open your chit (it works only once):\n${invites[p.seatId] ?? ""}\nYour PIN (only to open the group link on a new phone): ${p.pin}. Keep both private. If someone else signs in, you are logged out.`,
+      `வணக்கம் ${p.name}! சீட்டு ${chitCode}, ID ${p.codes.join(", ")}. உங்கள் சீட்டைத் திறக்க இந்த link-ஐ அழுத்தவும் (ஒரு முறை மட்டும் வேலை செய்யும்):\n${invites[p.seatId] ?? ""}\nஉங்கள் PIN (புதிய phone-ல் group link திறக்க மட்டும்): ${p.pin}. இரண்டையும் யாருக்கும் சொல்ல வேண்டாம். வேறு யாராவது உள்நுழைந்தால் நீங்கள் வெளியேற்றப்படுவீர்கள்.`,
     );
   const wa = "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1fa855] font-bold text-white";
 

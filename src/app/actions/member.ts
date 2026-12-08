@@ -32,7 +32,7 @@ export async function memberJoinAction(token: string, monthId: string): Promise<
   });
 }
 
-export async function memberBidAction(token: string, monthId: string, amountRupees: number, pin: string): Promise<MemberResult> {
+export async function memberBidAction(token: string, monthId: string, amountRupees: number, pin?: string): Promise<MemberResult> {
   return withLink(token, async (db, link) => {
     const r = await memberBid(db, link, monthId, amountRupees, pin, await clientIp());
     return { ok: true as const, nextMinPaise: r.nextMinPaise };

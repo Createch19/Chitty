@@ -135,8 +135,9 @@ Members are notified, and that month's last payment day moves with it.
 - An ID with **unpaid earlier months cannot bid**. It can watch the room.
   Once the organiser ticks those months Paid, it can bid the same day.
 - **Bids only through the member's own page.** The organiser cannot bid on anyone's behalf.
-- **A bid needs the member's fixed 6-digit PIN** (§10). Anyone holding a member's link can watch and join; the PIN is asked
-  once per room visit, before the first bid. 5 wrong PINs lock that connection's bidding for that ID for 15 minutes.
+- **No PIN to bid** on a phone that signed in with the PIN or a one-time link (§10): open the room, join, bid.
+  Only an organiser-sent private link (which can be forwarded) asks for the PIN once per room visit; 5 wrong PINs lock
+  that connection's bidding for that ID for 15 minutes.
 - Month 1 and month n have no auction.
 
 **The bid box in the room:**

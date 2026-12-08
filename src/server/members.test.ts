@@ -462,3 +462,25 @@ describe("one-time links and one phone per person", () => {
     await setOrganiserActive(h.db, ADMIN, org, true);
   });
 });
+
+describe("bidding without the PIN", () => {
+  it("a phone signed in with the PIN bids straight away; a private link still needs the PIN", async () => {
+    const mg = (await resolveGroup(h.db, await groupToken(h.db, org, d.chit.id))) as Group;
+    const [dev] = await joinWithPin(h.db, mg, seat("M10").id, pin("M10"), "11.0.0.1");
+    const phone = (await resolveLink(h.db, dev.token)) as Link;
+    expect(phone.kind).toBe("device");
+    const room = await memberRoom(h.db, phone, month2());
+    expect(room.me.pinNeeded).toBe(false);
+    await memberJoin(h.db, phone, month2());
+    const before = (await memberRoom(h.db, phone, month2())).bids.length;
+    await memberBid(h.db, phone, month2(), room.nextMinPaise / 100);
+    expect((await memberRoom(h.db, phone, month2())).bids.length).toBe(before + 1);
+
+    const priv = (await resolveLink(h.db, await issueLink(h.db, org, seat("M11").id))) as Link;
+    expect((await memberRoom(h.db, priv, month2())).me.pinNeeded).toBe(true);
+    await memberJoin(h.db, priv, month2());
+    const next = (await memberRoom(h.db, priv, month2())).nextMinPaise / 100;
+    await expect(memberBid(h.db, priv, month2(), next)).rejects.toThrow("PIN_NEEDED");
+    await memberBid(h.db, priv, month2(), next, pin("M11"));
+  });
+});

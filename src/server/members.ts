@@ -14,7 +14,8 @@ import { ChitError, joinRoom, placeBid, seatCode, termsOf } from "./chits";
 import { publish } from "./events";
 import { checkPin } from "./pins";
 
-export type Link = { linkId: string; organiserId: string; seatId: string; chitId: string };
+/** kind: "device" = a phone that signed in with the PIN or a one-time link; "link" = a private link the organiser sent. */
+export type Link = { linkId: string; organiserId: string; seatId: string; chitId: string; kind?: string };
 
 /* ------------------------------ links (organiser) ------------------------------ */
 
@@ -77,14 +78,14 @@ export async function linkStatus(db: DB, orgId: string, chitId: string) {
 export async function resolveLink(db: DB, token: string): Promise<Link | "paused" | null> {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const rows = (await db.execute(sql`
-    select l.id as "linkId", l.organiser_id as "organiserId", l.seat_id as "seatId", s.chit_id as "chitId", o.active
+    select l.id as "linkId", l.organiser_id as "organiserId", l.seat_id as "seatId", s.chit_id as "chitId", l.kind, o.active
     from member_link l join seat s on s.id = l.seat_id join organiser o on o.id = l.organiser_id
     where l.token_hash = ${sha256(token)} and l.revoked_at is null and l.kind <> 'invite'
   `)) as unknown as { rows?: (Link & { active: boolean })[] } | (Link & { active: boolean })[];
   const r = (Array.isArray(rows) ? rows : (rows.rows ?? []))[0];
   if (!r) return null;
   if (!r.active) return "paused";
-  return { linkId: r.linkId, organiserId: r.organiserId, seatId: r.seatId, chitId: r.chitId };
+  return { linkId: r.linkId, organiserId: r.organiserId, seatId: r.seatId, chitId: r.chitId, kind: r.kind };
 }
 
 /* ------------------------------ member views ------------------------------ */
@@ -163,7 +164,8 @@ export async function memberRoom(db: DB, link: Link, monthId: string) {
       bids: bids.map((b) => ({ id: b.id, seat: idx.get(b.seatId)!, amountPaise: b.amountPaise, at: b.at.toISOString() })),
       leader: top ? idx.get(top.seatId)! : null,
       nextMinPaise: nextValidBid(m.minDiscountPaise, t.incrementPaise, top?.amountPaise ?? null),
-      me: { index: meIdx, joined: joined.has(link.seatId), won: wonIds.has(link.seatId), arrearsPaise: arrears.reduce((a, x) => a + monthlyPayment(t, x.discountPaise ?? 0).payPaise, 0) },
+      // a signed-in phone bids straight away; only an organiser-sent private link (forwardable) asks for the PIN
+      me: { pinNeeded: link.kind !== "device", index: meIdx, joined: joined.has(link.seatId), won: wonIds.has(link.seatId), arrearsPaise: arrears.reduce((a, x) => a + monthlyPayment(t, x.discountPaise ?? 0).payPaise, 0) },
     };
   });
 }
@@ -193,9 +195,10 @@ export async function memberJoin(db: DB, link: Link, monthId: string) {
   await joinRoom(db, link.organiserId, monthId, link.seatId);
 }
 
-export async function memberBid(db: DB, link: Link, monthId: string, amountRupees: number, pin: string, ip = "local") {
+/** A phone signed in with the PIN or a one-time link bids without the PIN; a private link still needs it. */
+export async function memberBid(db: DB, link: Link, monthId: string, amountRupees: number, pin?: string, ip = "local") {
   await memberRoom(db, link, monthId);
-  await checkPin(db, link, pin, ip, { monthId, amountRupees });
+  if (link.kind !== "device") await checkPin(db, link, pin, ip, { monthId, amountRupees });
   if (!bidRateOk(link.seatId)) throw new ChitError("TOO_FAST"); // after the PIN: a stranger can't use up the member's tries
   return placeBid(db, link.organiserId, monthId, link.seatId, amountRupees);
 }

@@ -107,7 +107,8 @@ export function LiveRoom({ token, initial }: { token: string; initial: RoomSnaps
 
   const submit = () => {
     if (!canBid || problem || pending) return;
-    if (pin) send(pin);
+    if (!me.pinNeeded) send("");
+    else if (pin) send(pin);
     else {
       // hold the amount still while the PIN is typed, even if others bid meanwhile
       autoAmount.current = draft == null;
