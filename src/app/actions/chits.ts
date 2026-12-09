@@ -25,7 +25,7 @@ import {
 } from "@/server/chits";
 import { issueLink, revokeLink } from "@/server/members";
 import { chitPins, createInvite, groupToken, resetPin } from "@/server/pins";
-import { setAadhaar, showAadhaar, transferSeat } from "@/server/people";
+import { editMember, setAadhaar, showAadhaar, transferSeat } from "@/server/people";
 import { requireOrganiser } from "@/server/session";
 
 export type Result<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
@@ -81,6 +81,7 @@ export const revokeLinkAction = async (seatId: string) => run(async (org) => rev
 /* member details (BUSINESS-CONCEPT §10) */
 export const setAadhaarAction = async (seatId: string, value: string) => run(async (org) => setAadhaar(await getDb(), org, seatId, value));
 export const showAadhaarAction = async (seatId: string) => run(async (org) => showAadhaar(await getDb(), org, seatId));
+export const editMemberAction = async (seatId: string, input: { name: string; phone: string; all?: boolean }) => run(async (org) => editMember(await getDb(), org, seatId, input));
 export const transferSeatAction = async (seatId: string, input: { name: string; phone: string; aadhaar?: string }) => run(async (org) => transferSeat(await getDb(), org, seatId, input));
 
 /* group link + member PINs (BUSINESS-CONCEPT §10) */

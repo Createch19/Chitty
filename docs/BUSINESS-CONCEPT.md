@@ -112,6 +112,8 @@ There is no commission and no late penalty.
    **Yes is final**: there is no reopen.
 4. **No bids at all:** the organiser presses **Lottery**, and the app picks a winner at random (§7). This is also final.
 5. **Right after closing:** every member ID gets "This month pay ₹X, last day DD/MM".
+   On the collection page, **Group message** makes one text for the chit's WhatsApp group: chit amount, which month
+   (of how many), this month's discount, what each ID pays and the last day. No names or phones. Copy it or open WhatsApp.
 6. **Collection:** members pay within **10 days**. The organiser ticks Paid (§9).
    Two days before the last day, unpaid IDs **only** get a reminder.
 7. **Payout:** once **all** seats are Paid, the organiser pays the winner and ticks Payout done (§9).
@@ -198,6 +200,10 @@ Members are notified, and that month's last payment day moves with it.
   **One phone per person:** a new sign-in (PIN or one-time link) logs the earlier phone out and drops its alerts, and the audit log says so.
   An ID shows **Connected** only after a PIN sign-in, never just because a link was sent. A new PIN signs those phones out.
   PINs are stored encrypted; every view of the PIN list and every wrong PIN is audited. Private links stay as an option.
+- **Edit (organiser only):** in a running chit the organiser can fix a member ID's **name and mobile** (✏️ next to the ID).
+  Same person, so the ID, payments, history and Aadhaar stay. It can also change that person's other IDs (same mobile).
+  A **new mobile** stops the old PIN and the signed-in phone (the PIN went to the old number); the organiser then sends
+  the new PIN or a one-time link to the new number. Every edit is audited.
 - **Transfer:** a seat can pass to a new person mid-chit. The ID stays the same and the name and phone change.
   The old link stops working and the new person gets a new link. All history is kept, and the transfer is audited.
 - **Aadhaar:** the full 12 digits are stored **encrypted**. They are checked with the Aadhaar checksum when typed,

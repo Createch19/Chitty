@@ -114,3 +114,32 @@ export function groupText(kind: "open" | "date", g: { business: string; chitCode
         : `Month ${g.month} auction: ${dateText(g.auctionDate, lang)}, opens at ${g.openTime}.`;
   return `${head}\n${body}`;
 }
+
+/**
+ * The collection message for the chit's WhatsApp group, after a month's auction: one text for everyone with the
+ * chit amount, which month, the discount and what each ID pays. No member data (no names or phones).
+ */
+export function collectionGroupText(g: { business: string; chitCode: string; totalPaise: number; month: number; months: number; discountPaise: number; payPaise: number; lastPayDate: string }, lang: Lang) {
+  const ta = lang === "ta";
+  return (
+    ta
+      ? [
+          `*${g.business}*`,
+          `சீட்டு ${g.chitCode} · ${formatINR(g.totalPaise)}`,
+          ``,
+          `${g.month}-வது மாதம் (மொத்தம் ${g.months}) · ஏலம் முடிந்தது`,
+          `இந்த மாத தள்ளு: ${formatINR(g.discountPaise)}`,
+          `ஒவ்வொரு ID-க்கும் கட்ட வேண்டியது: *${formatINR(g.payPaise)}*`,
+          `கட்ட கடைசி நாள்: ${dateText(g.lastPayDate, lang)}`,
+        ]
+      : [
+          `*${g.business}*`,
+          `Chit ${g.chitCode} · ${formatINR(g.totalPaise)}`,
+          ``,
+          `Month ${g.month} of ${g.months} · auction closed`,
+          `This month's discount: ${formatINR(g.discountPaise)}`,
+          `Each ID pays: *${formatINR(g.payPaise)}*`,
+          `Last day to pay: ${dateText(g.lastPayDate, lang)}`,
+        ]
+  ).join("\n");
+}

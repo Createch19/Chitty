@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createDb, type Handle } from "@/db/client";
 import { notification, pushSubscription } from "@/db/schema";
-import { fullLines, pushText, whatsappText, type MsgFields } from "@/domain/messages";
+import { collectionGroupText, fullLines, pushText, whatsappText, type MsgFields } from "@/domain/messages";
 import { createOrganiser, setOrganiserActive } from "./accounts";
 import { addSeat, changeAuctionDate, closeAuction, createChit, getChitDetail, getMonthBoard, joinRoom, openMonth, placeBid, setPaid, startChit } from "./chits";
 import { memberHome } from "./members";
@@ -62,6 +62,14 @@ describe("messages text (§12)", () => {
     expect(whatsappText("reminder", f, "en").split("\n")[1]).toBe("Reminder: 2 days left");
     expect(pushText("reminder", f, "ta").body).toContain("நினைவூட்டல்");
     expect(fullLines("closed", f, "ta").map((r) => r.k)).toContain("கட்ட வேண்டிய தொகை");
+  });
+  it("the collection group message: chit amount, which month, discount, each ID pays, last day; no member data", () => {
+    const g = { business: "Sri Murugan Chits", chitCode: "A", totalPaise: 50000000, month: 2, months: 20, discountPaise: 14500000, payPaise: 1775000, lastPayDate: "2026-12-20" };
+    const en = collectionGroupText(g, "en");
+    for (const x of ["Sri Murugan Chits", "Chit A · ₹5,00,000", "Month 2 of 20", "₹1,45,000", "Each ID pays: *₹17,750*", "20 Dec 2026"]) expect(en).toContain(x);
+    const ta = collectionGroupText(g, "ta");
+    for (const x of ["சீட்டு A · ₹5,00,000", "2-வது மாதம் (மொத்தம் 20)", "தள்ளு: ₹1,45,000", "கட்ட வேண்டியது: *₹17,750*", "20 டிச 2026"]) expect(ta).toContain(x);
+    expect(en).not.toMatch(/A0\d|\d{10}/);
   });
   it("only https push endpoints with sane keys are accepted", () => {
     expect(validSub(sub("x"))).toBe(true);

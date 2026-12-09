@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRightLeft, BadgeCheck, CalendarClock, Crown, Dices, Eye, FileUp, Gavel, HandCoins, IdCard, KeyRound, Link2, Link2Off, Pencil, Play, Rocket, ShieldCheck, Trash2, Undo2, UserCog, XCircle } from "lucide-react";
+import { ArrowRightLeft, BadgeCheck, CalendarClock, Crown, Dices, Eye, FileUp, Gavel, HandCoins, IdCard, KeyRound, Link2, Link2Off, Pencil, Play, Rocket, ShieldCheck, Trash2, Undo2, UserCog, UserPen, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/kit";
 import { formatINR } from "@/domain/money";
@@ -69,6 +69,14 @@ export function AuditView({ group, before, data }: { group: AuditGroup; before?:
         return { icon: <IdCard size={16} />, text: L(`Aadhaar saved for ${seat(d.seatId)} (XXXX ${d.last4})`, `${seat(d.seatId)} Aadhaar சேமிக்கப்பட்டது (XXXX ${d.last4})`) };
       case "seat.aadhaar_clear":
         return { icon: <IdCard size={16} />, text: L(`Aadhaar removed for ${seat(d.seatId)}`, `${seat(d.seatId)} Aadhaar நீக்கப்பட்டது`) };
+      case "seat.edit": {
+        const f = d.from as { name?: string; phone?: string } | undefined;
+        const t = d.to as { name?: string; phone?: string } | undefined;
+        const n = Array.isArray(d.seatIds) ? d.seatIds.length : 1;
+        const what = [f?.name !== t?.name ? `${f?.name} → ${t?.name}` : null, f?.phone !== t?.phone ? L("new mobile", "புதிய mobile") : null].filter(Boolean).join(" · ") || L("name", "பெயர்");
+        const more = n > 1 ? L(` (+${n - 1} more IDs)`, ` (+${n - 1} ID)`) : "";
+        return { icon: <UserPen size={16} />, text: L(`${seat(d.seatId).split(" · ")[0]} edited: ${what}${more}`, `${seat(d.seatId).split(" · ")[0]} திருத்தம்: ${what}${more}`) };
+      }
       case "seat.transfer": {
         const f = d.from as { name?: string } | undefined;
         const t = d.to as { name?: string } | undefined;

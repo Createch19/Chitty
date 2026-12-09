@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Circle, CircleCheck, Copy, IdCard, Link2, Link2Off, MessageCircle, RefreshCw, X } from "lucide-react";
+import { Check, Circle, CircleCheck, Copy, IdCard, Link2, Link2Off, MessageCircle, Pencil, RefreshCw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { issueLinkAction, revokeLinkAction } from "@/app/actions/chits";
@@ -26,8 +26,9 @@ export function MemberLinks({ d, links, connected }: { d: ChitDetailData; links:
   const [sheet, setSheet] = useState<{ seat: Seat; url: string } | null>(null);
   const [ask, setAsk] = useState<{ seat: Seat; kind: "new" | "revoke" } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
-  const detailSeat = d.seats.find((s) => s.id === detail);
+  const [detail, setDetail] = useState<{ id: string; edit: boolean } | null>(null);
+  const detailSeat = d.seats.find((s) => s.id === detail?.id);
+  const running = d.chit.status === "active";
   const on = new Set(connected);
   const joined = d.seats.filter((s) => on.has(s.id)).length;
   const router = useRouter();
@@ -57,7 +58,9 @@ export function MemberLinks({ d, links, connected }: { d: ChitDetailData; links:
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div>
           <div className="font-display text-[17px] font-bold">{L("Members & links", "உறுப்பினர்கள் & links")}</div>
-          <div className="text-[12.5px] text-ink-3">{L("Connected = signed in with the PIN. Tap an ID for Aadhaar and transfer. Private link is optional.", "இணைந்தது = PIN போட்டு உள்ளே வந்தவர். Aadhaar, மாற்றம்: ID-ஐ தொடவும். தனி link விருப்பம்.")}</div>
+          <div className="text-[12.5px] text-ink-3">{running
+            ? L("Connected = signed in with the PIN. Tap ✏️ to edit a name or mobile; tap an ID for Aadhaar and transfer.", "இணைந்தது = PIN போட்டு உள்ளே வந்தவர். பெயர்/mobile திருத்த ✏️ தொடவும்; Aadhaar, மாற்றம்: ID-ஐ தொடவும்.")
+            : L("Connected = signed in with the PIN. Tap an ID for Aadhaar and transfer. Private link is optional.", "இணைந்தது = PIN போட்டு உள்ளே வந்தவர். Aadhaar, மாற்றம்: ID-ஐ தொடவும். தனி link விருப்பம்.")}</div>
         </div>
         <Badge tone={joined === d.seats.length ? "ok" : "gold"}>{L(`${joined}/${d.seats.length} connected`, `${joined}/${d.seats.length} இணைந்தது`)}</Badge>
       </div>
@@ -66,7 +69,7 @@ export function MemberLinks({ d, links, connected }: { d: ChitDetailData; links:
           const at = links[s.id];
           return (
             <li key={s.id} className="flex items-center gap-3 px-5 py-3">
-              <button aria-label={L(`${s.code} details`, `${s.code} விவரம்`)} onClick={() => setDetail(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <button aria-label={L(`${s.code} details`, `${s.code} விவரம்`)} onClick={() => setDetail({ id: s.id, edit: false })} className="flex min-w-0 flex-1 items-center gap-3 text-left">
               <Sphere index={s.number - 1} size={30} />
               <div className="min-w-0 flex-1">
                 <div className="text-[14px] font-semibold">
@@ -88,6 +91,11 @@ export function MemberLinks({ d, links, connected }: { d: ChitDetailData; links:
                 </div>
               </div>
               </button>
+              {running && (
+                <Button size="sm" variant="plain" aria-label={L(`Edit ${s.code} name or mobile`, `${s.code} பெயர்/mobile திருத்து`)} title={L("Edit name or mobile", "பெயர்/mobile திருத்து")} onClick={() => setDetail({ id: s.id, edit: true })}>
+                  <Pencil size={15} />
+                </Button>
+              )}
               {at ? (
                 <>
                   <Button size="sm" icon={<RefreshCw size={14} />} disabled={pending} onClick={() => setAsk({ seat: s, kind: "new" })}>
@@ -107,7 +115,7 @@ export function MemberLinks({ d, links, connected }: { d: ChitDetailData; links:
         })}
       </ul>
 
-      <Portal><AnimatePresence>{detailSeat && <MemberSheet key={detailSeat.id} seat={detailSeat} running={d.chit.status === "active"} onClose={() => setDetail(null)} />}</AnimatePresence></Portal>
+      <Portal><AnimatePresence>{detailSeat && <MemberSheet key={detailSeat.id} seat={detailSeat} same={d.seats.filter((x) => x.phone === detailSeat.phone && x.id !== detailSeat.id)} running={running} editFirst={detail?.edit} onClose={() => setDetail(null)} />}</AnimatePresence></Portal>
 
       <ConfirmDialog
         open={ask != null}

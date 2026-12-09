@@ -4,12 +4,12 @@ import confetti from "canvas-confetti";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, CalendarDays, Check, Crown, Dices, Gavel, HandCoins, MessageCircle, Play, RotateCcw, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Copy, Crown, Dices, Gavel, HandCoins, MessageCircle, Play, RotateCcw, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { changeDateAction, closeAuctionAction, lotteryAction, openMonthAction, payoutAction, setPaidAction, undoPayoutAction } from "@/app/actions/chits";
 import { BowlStage } from "@/components/collection/BowlStage";
-import { Badge, Button, ConfirmDialog, CountUp, Sphere, cx, useToast } from "@/components/ui/kit";
-import { groupText, whatsappText } from "@/domain/messages";
+import { Badge, Button, ConfirmDialog, CountUp, Portal, Sphere, cx, useToast } from "@/components/ui/kit";
+import { collectionGroupText, groupText, whatsappText } from "@/domain/messages";
 import { formatINR } from "@/domain/money";
 import { addDays } from "@/domain/rules";
 import { haptic, useL, useLang } from "@/lib/prefs";
@@ -55,16 +55,13 @@ export function MonthPage({ b, business, today }: { b: Board; business: string; 
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-        {m.status !== "closed" && (
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(groupText(m.status === "open" ? "open" : "date", { business, chitCode: b.chit.code, totalPaise: b.chit.terms.totalPaise, month: m.month, auctionDate: m.auctionDate, openTime: b.chit.openTime, minDiscountPaise: m.minDiscountPaise }, lang))}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[rgba(37,211,102,.4)] px-3 text-[12.5px] font-semibold text-[#1fa855] hover:bg-[rgba(37,211,102,.1)]"
-          >
-            <MessageCircle size={14} /> {L("Post in WhatsApp group", "WhatsApp group-ல் போடு")}
-          </a>
-        )}
+        <GroupMessage
+          text={
+            m.status === "closed" && b.payout
+              ? collectionGroupText({ business, chitCode: b.chit.code, totalPaise: b.chit.terms.totalPaise, month: m.month, months: b.chit.months, discountPaise: m.discountPaise ?? 0, payPaise: b.payout.payPaise, lastPayDate: m.lastPayDate }, lang)
+              : groupText(m.status === "open" ? "open" : "date", { business, chitCode: b.chit.code, totalPaise: b.chit.terms.totalPaise, month: m.month, auctionDate: m.auctionDate, openTime: b.chit.openTime, minDiscountPaise: m.minDiscountPaise }, lang)
+          }
+        />
         {m.status === "open" ? (
           <Badge tone="live">
             <span className="live-dot" /> {L("Auction live", "ஏலம் நடக்கிறது")}
@@ -514,6 +511,78 @@ function Collection({ b, business, today }: { b: Board; business: string; today:
         }}
       />
     </div>
+  );
+}
+
+/** One message for the chit's WhatsApp group: preview it, then copy or open WhatsApp and pick the group. */
+function GroupMessage({ text }: { text: string }) {
+  const L = useL();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#25d366] px-3.5 text-[13px] font-bold text-white shadow-[0_10px_24px_-12px_rgba(37,211,102,.9)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+      >
+        <Users size={15} /> {L("Group message", "Group message")}
+      </button>
+      <Portal>
+        <AnimatePresence>
+          {open && (
+            <motion.div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <div className="absolute inset-0 bg-[rgba(8,6,14,.55)] backdrop-blur-sm" onClick={() => setOpen(false)} />
+              <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }} className="card-solid relative w-full max-w-sm p-6">
+                <button aria-label={L("Close", "மூடு")} onClick={() => setOpen(false)} className="absolute right-4 top-4 text-ink-3">
+                  <X size={18} />
+                </button>
+                <h3 className="font-display flex items-center gap-2 text-[19px] font-bold">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-[rgba(37,211,102,.15)] text-[#1fa855]">
+                    <Users size={18} />
+                  </span>
+                  {L("Group message", "Group message")}
+                </h3>
+                <p className="mt-1 text-[12.5px] text-ink-3">{L("One message for everyone. No names or phone numbers.", "எல்லோருக்கும் ஒரே message. பெயர், phone எண் இல்லை.")}</p>
+                <div className="mt-4 rounded-2xl rounded-tl-md border border-[color-mix(in_oklab,var(--ok)_25%,transparent)] bg-[color-mix(in_oklab,var(--ok)_10%,var(--bg))] px-4 py-3 text-[14px] leading-relaxed text-ink">
+                  {text.split("\n").map((line, i) =>
+                    line === "" ? (
+                      <div key={i} className="h-2" />
+                    ) : (
+                      <div key={i}>
+                        {line.split(/(\*[^*]+\*)/).map((part, j) => (part.startsWith("*") && part.endsWith("*") ? <b key={j}>{part.slice(1, -1)}</b> : part))}
+                      </div>
+                    ),
+                  )}
+                </div>
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <Button
+                    size="lg"
+                    icon={<Copy size={16} />}
+                    onClick={() =>
+                      void navigator.clipboard.writeText(text).then(
+                        () => toast(L("Copied", "Copy ஆனது"), "ok"),
+                        () => toast(L("Couldn't copy", "Copy ஆகவில்லை"), "warn"),
+                      )
+                    }
+                  >
+                    {L("Copy", "Copy")}
+                  </Button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#25d366] px-4 text-[15px] font-bold text-white shadow-[0_12px_28px_-14px_rgba(37,211,102,.9)]"
+                  >
+                    <MessageCircle size={17} /> WhatsApp
+                  </a>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Portal>
+    </>
   );
 }
 
